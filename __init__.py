@@ -42,6 +42,13 @@ else:
     _NODES.append(LTXVPoolMaskBlocks)
 
 try:
+    from .mask_cell_growth import LTXVGrowMaskByCells
+except ImportError as e:
+    LOG.error("LTXV Grow Mask by Cells is unavailable: %s", e)
+else:
+    _NODES.append(LTXVGrowMaskByCells)
+
+try:
     from .build_patching_mask import BuildPatchingMask
 except ImportError as e:
     LOG.error("Build Patching Mask is unavailable: %s", e)
@@ -71,6 +78,13 @@ else:
     _NODES.append(LTXVHalveDimensions)
     _NODES.append(LTXVMatchImageSize)
     _NODES.append(LTXVMatchImageOrMaskSize)
+
+try:
+    from .mask_batch_is_empty import MaskBatchIsEmpty
+except ImportError as e:
+    LOG.error("Mask Batch Is Empty is unavailable: %s", e)
+else:
+    _NODES.append(MaskBatchIsEmpty)
 
 
 class _Extension(ComfyExtension):

@@ -99,6 +99,50 @@ Things that don't work:
 - **The full-length `masks` output** with LTXV Set Video Latent Noise Masks: it
   would take the first video frames as if they were latent frames.
 
+### LTXV Grow Mask by Cells
+
+*Category: mask/ltxv. File: `mask_cell_growth.py`*
+
+Grows each mask in a batch outward by whole LTX latent cells (32 pixels per
+cell), in true circles: first a solid growth, then a growth that fades smoothly
+to nothing. No pixel's value ever decreases, so the fade never cuts into the
+mask.
+
+| Input | Description |
+|---|---|
+| `masks` | Mask or mask batch. |
+| `solid_cells` | Default 0. Grow by S = 32 × this many pixels, copying values outward unchanged. |
+| `sloped_cells` | Default 1. Then grow by a further X = 32 × this many pixels that fade out: the pixels 1 to X past the solid growth fall from just under 1.0 to just over 0, and anything farther is 0 (along a row or column, pixel X+1 is the first at 0). |
+
+| Output | Description |
+|---|---|
+| `masks` | The grown masks, same size and dtype as the input. |
+
+Growth follows straight-line distance: a single pixel grows into a disc, convex
+corners grow into circular arcs, and nothing reaches farther than S + X in any
+direction.
+
+The fade is an S-curve with no corners: its slope rises smoothly from 0 over
+the first fifth, stays steady through the middle at 1.25× a straight ramp's,
+and eases back to 0 over the last fifth, so it blends into the flat 1.0 inside
+and the flat 0 outside.
+
+Each output pixel is the largest of its own value and every value that grew
+onto it, with a value v spreading as v times the growth profile. So gray masks
+are handled the same way: a 0.5 pixel next to a 1.0 pixel is grown over by it,
+and a 0.5 region grows a 0.5 solid band and then fades out from 0.5.
+
+How it's computed: for each mask value present, the node finds the exact
+distance from every pixel to the nearest pixel at or above that value (a scan
+along rows, then a windowed pass down columns, on ComfyUI's main device in
+32-bit float), and turns it into the profile. A 0/1 mask takes one such pass.
+Other values are detected with one quick check, and gray masks are grown on a
+grid of 1/16 steps: exactly when every value is on that grid, otherwise with
+values rounded down for the growth (the original pixels always keep their
+exact values). Each extra level present costs one more pass.
+
+With both counts at 0 the input is passed through untouched.
+
 ### LTX Guidance Reroute
 
 *Category: mask/ltxv. File: `guidance_reroute.py`*
@@ -338,6 +382,15 @@ Box averaging is exact for whole-number reductions and can't ring; Lanczos
 keeps the most detail for other factors (results are clipped to 0–1). Masks
 only ever use filters that can't ring or overshoot. Exact halving of even
 sizes, the common case, averages 2×2 blocks directly.
+
+### Mask Batch Is Empty
+
+*Category: mask/ltxv. File: `mask_batch_is_empty.py`*
+
+Outputs `is_empty` (BOOLEAN): true if every value of every mask in `masks` is
+at most `threshold`. With the default threshold of 0, the whole batch must be
+exactly zero. A small threshold such as 0.001 ignores faint leftovers from
+resizing, blurring or feathering.
 
 ## License
 
